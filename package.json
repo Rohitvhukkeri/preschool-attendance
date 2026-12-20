@@ -5,7 +5,7 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "setup": "npm install && npm --prefix backend install && npm --prefix frontend install && npm --prefix backend run seed",
+    "setup": "npm install && cd backend && npm install && npm run seed && cd ../frontend && npm install",
     "start": "concurrently -n API,WEB -c blue,green \"npm --prefix backend start\" \"npm --prefix frontend run dev\"",
     "test": "npm --prefix backend test"
   },

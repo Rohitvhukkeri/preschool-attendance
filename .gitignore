@@ -1,0 +1,6 @@
+node_modules/
+backend/attendance.db
+backend/attendance.db-wal
+backend/attendance.db-shm
+frontend/dist/
+.env

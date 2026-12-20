@@ -6,5 +6,8 @@
     "start": "node src/server.js",
     "seed": "node db/seed.js",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
   }
 }

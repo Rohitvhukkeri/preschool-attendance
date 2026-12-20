@@ -1,7 +1,45 @@
 // The REST API. createApp takes the database as an argument so tests can pass
 // an in-memory one; server.js passes the real file.
 const express = require('express');
+const { z } = require('zod');
+const { transaction } = require('../db');
 const { toDateString, isRealDate, monthRange } = require('./dates');
+
+const STATUSES = ['Present', 'Absent', 'On leave'];
+
+// Body of PUT /api/classes/:classId/attendance
+// Every check has its own plain-English message (zod's defaults are too technical).
+const saveSchema = z.object({
+  date: z
+    .string({ message: 'date is required, in YYYY-MM-DD format' })
+    .refine(isRealDate, 'date must be a real date in YYYY-MM-DD format'),
+  records: z
+    .array(
+      z.object(
+        {
+          childId: z
+            .number({ message: 'childId must be a number' })
+            .int('childId must be a whole number')
+            .positive('childId must be a positive whole number'),
+          status: z.enum(STATUSES, { message: `status must be one of: ${STATUSES.join(', ')}` }),
+        },
+        { message: 'each record must look like { childId, status }' }
+      ),
+      { message: 'records must be a list of { childId, status }' }
+    )
+    .min(1, 'records must contain at least one child'),
+});
+
+// Turns a zod issue into a message that names the child it is about.
+function describeIssue(issue, body) {
+  const [field, index] = issue.path;
+  if (field === 'records' && typeof index === 'number') {
+    const childId = body?.records?.[index]?.childId;
+    const who = childId !== undefined ? `child ${childId}` : `record ${index + 1}`;
+    return `${who}: ${issue.message}`;
+  }
+  return issue.message;
+}
 
 // Sends a 400 with a short summary plus every problem found.
 function badRequest(res, error, details = []) {
@@ -21,12 +59,17 @@ function createApp(db) {
       LEFT JOIN children ch ON ch.class_id = c.id
       GROUP BY c.id
       ORDER BY c.name`),
+    childIdsInClass: db.prepare('SELECT id FROM children WHERE class_id = ?'),
     attendanceOnDate: db.prepare(`
       SELECT ch.id AS childId, ch.name, a.status
       FROM children ch
       LEFT JOIN attendance a ON a.child_id = ch.id AND a.date = ?
       WHERE ch.class_id = ?
       ORDER BY ch.name`),
+    // Rule 1: saving the same child and date again updates the row.
+    upsert: db.prepare(`
+      INSERT INTO attendance (child_id, date, status) VALUES (?, ?, ?)
+      ON CONFLICT (child_id, date) DO UPDATE SET status = excluded.status`),
     // Rule 5: only rows that exist are counted; an unmarked day adds nothing.
     summary: db.prepare(`
       SELECT ch.id AS childId, ch.name,
@@ -79,6 +122,50 @@ function createApp(db) {
     res.json({ class: cls, date, children: q.attendanceOnDate.all(date, cls.id) });
   });
 
+  // Save attendance for one class and date. PUT because saving the same
+  // thing twice leaves the same result (rule 1).
+  // Rule 6: everything is checked first; if anything is wrong nothing is saved.
+  app.put('/api/classes/:classId/attendance', (req, res) => {
+    const cls = findClass(req, res);
+    if (!cls) return;
+
+    // Every check runs before anything is written, and every problem found is
+    // collected, so the teacher sees all of them in one answer (rule 6).
+    const body = req.body ?? {};
+
+    // Rule 4 (and shape): date format, ids and statuses.
+    const parsed = saveSchema.safeParse(body);
+    const details = parsed.success ? [] : parsed.error.issues.map((issue) => describeIssue(issue, body));
+
+    // Rule 2: no future dates.
+    if (isRealDate(body.date) && body.date > toDateString()) {
+      details.push(`${body.date} is in the future`);
+    }
+
+    // Rule 3: each child must belong to this class. Also no child twice.
+    // Checked for every record with a usable id, even if another field failed.
+    const inClass = new Set(q.childIdsInClass.all(cls.id).map((row) => row.id));
+    const seen = new Set();
+    const ids = Array.isArray(body.records) ? body.records.map((r) => r?.childId) : [];
+    for (const childId of ids.filter((id) => Number.isInteger(id) && id > 0)) {
+      if (seen.has(childId)) details.push(`child ${childId}: appears more than once`);
+      else if (!inClass.has(childId)) details.push(`child ${childId}: is not in class "${cls.name}"`);
+      seen.add(childId);
+    }
+
+    if (details.length > 0) {
+      const summary = details.length === 1 ? details[0] : `${details.length} problems found`;
+      return badRequest(res, `Nothing was saved: ${summary}`, details);
+    }
+    const { date, records } = parsed.data;
+
+    // Rule 6: all rows in one transaction. If one write fails, all roll back.
+    transaction(db, () => {
+      for (const { childId, status } of records) q.upsert.run(childId, date, status);
+    });
+    res.json({ saved: records.length, date });
+  });
+
   // Monthly summary screen. Defaults to the current month.
   app.get('/api/classes/:classId/summary', (req, res) => {
     const cls = findClass(req, res);
@@ -117,4 +204,4 @@ function createApp(db) {
   return app;
 }
 
-module.exports = { createApp };
+module.exports = { createApp, STATUSES };

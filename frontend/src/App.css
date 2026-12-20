@@ -1,0 +1,164 @@
+/* ===== Colours and fonts used everywhere ===== */
+:root {
+  --ink: #2b2540;          /* main text */
+  --soft: #6b6585;         /* secondary text */
+  --line: #f0eaf6;         /* borders */
+  --pale: #f1eff7;         /* light grey-purple backgrounds */
+  --present: #22c55e;
+  --absent: #f43f5e;
+  --leave: #f59e0b;
+  --shadow: 0 6px 20px rgba(43, 37, 64, 0.08);
+  font-family: 'Nunito', system-ui, sans-serif;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  /* soft pink / blue / yellow glow behind everything */
+  background:
+    radial-gradient(circle at 0% 0%, #fde2f3, transparent 40%),
+    radial-gradient(circle at 100% 0%, #e0e7ff, transparent 40%),
+    #fff8f0;
+}
+h1, h2, h3 { font-family: 'Baloo 2', sans-serif; margin: 0; }
+button, input { font: inherit; color: inherit; }
+.muted { color: var(--soft); }
+
+/* ===== Page layout: the page never scrolls, only the list/table ===== */
+.app {
+  max-width: 1180px;
+  height: 100vh;
+  margin: 0 auto;
+  padding: 10px 20px 12px;
+  display: flex;            /* stack top-to-bottom ... */
+  flex-direction: column;
+}
+.content, .screen {
+  flex: 1;                  /* ... and fill the height that is left */
+  min-height: 0;            /* lets the scrolling child shrink to fit */
+  display: flex;
+  flex-direction: column;
+}
+.panel { background: #fff; border-radius: 16px; box-shadow: var(--shadow); }
+
+/* ===== Buttons, tags, chips, badges ===== */
+.btn { border: 0; border-radius: 11px; padding: 8px 16px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: linear-gradient(135deg, #8b5cf6, #ec4899); color: #fff; padding: 10px 20px; }
+.btn-success { background: #dcfce7; color: #15803d; }
+.btn-light { background: var(--pale); }
+.btn-white { background: #fff; color: var(--ink); }
+.btn-ghost { background: rgba(255, 255, 255, 0.25); color: #fff; }
+
+.tag { border: 0; font-size: 0.75rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; background: #ede9fe; color: #6d28d9; cursor: pointer; }
+.chip, .badge { font-weight: 800; font-size: 0.85rem; padding: 5px 10px; border-radius: 10px; background: var(--pale); color: var(--soft); white-space: nowrap; }
+.chip.present, .badge.great { background: #dcfce7; color: #15803d; }
+.chip.absent, .badge.low { background: #ffe4e6; color: #be123c; }
+.chip.leave, .badge.ok { background: #fef3c7; color: #b45309; }
+
+/* ===== Classes screen ===== */
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-logo { width: 38px; height: 38px; display: grid; place-items: center; font-size: 20px; background: #fff; border-radius: 12px; box-shadow: var(--shadow); }
+.brand-name { display: block; font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 1.2rem; line-height: 1; }
+.brand-sub, .topbar-date { font-size: 0.8rem; font-weight: 700; color: var(--soft); }
+.topbar-date { background: #fff; padding: 6px 12px; border-radius: 99px; box-shadow: var(--shadow); }
+.page-title { font-size: 2rem; }
+.page-sub { margin: 4px 0 20px; color: var(--soft); font-weight: 600; }
+
+.class-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.class-card { color: #fff; padding: 22px; border-radius: 24px; box-shadow: var(--shadow); transition: transform 0.2s; }
+.class-card:hover { transform: translateY(-4px); }
+.class-card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.class-count { font-weight: 700; text-align: right; }
+.class-count strong { display: block; font-size: 2rem; line-height: 1; }
+.class-card h2 { font-size: 1.7rem; margin: 16px 0; }
+.class-card-actions { display: flex; gap: 10px; }
+
+/* ===== Class colours: every class is purple with a rainbow,
+         class 1 (Sunflower Room) is orange with a sunflower ===== */
+.class-card, .hero { --emoji: '🌈'; background: linear-gradient(135deg, #a78bfa, #f472b6); }
+.theme-1 { --emoji: '🌻'; background: linear-gradient(135deg, #fbbf24, #fb923c); }
+.emoji::before { content: var(--emoji); }
+.emoji { width: 56px; height: 56px; display: grid; place-items: center; font-size: 2rem; background: rgba(255, 255, 255, 0.3); border-radius: 18px; }
+
+/* ===== Class banner with tabs ===== */
+.hero { color: #fff; border-radius: 20px; padding: 8px 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.hero-main { display: flex; align-items: center; gap: 12px; }
+.hero .emoji { width: 44px; height: 44px; font-size: 1.5rem; border-radius: 14px; }
+.hero h1 { font-size: 1.4rem; line-height: 1.1; }
+.hero p { margin: 0; font-size: 0.8rem; font-weight: 700; }
+.hero-back { width: 34px; height: 34px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.25); color: #fff; font-weight: 800; cursor: pointer; }
+.tabs { display: flex; gap: 4px; padding: 4px; background: rgba(255, 255, 255, 0.25); border-radius: 13px; }
+.tabs button { border: 0; background: none; color: #fff; padding: 7px 14px; border-radius: 10px; font-weight: 800; cursor: pointer; }
+.tabs button.active { background: #fff; color: var(--ink); }
+
+/* ===== Toolbar (one row above the list/table) ===== */
+.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 7px 10px; margin-bottom: 8px; }
+.toolbar input { border: 2px solid var(--line); border-radius: 10px; padding: 5px 8px; font-weight: 700; }
+.toolbar-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.search { width: 230px; }
+
+/* ===== Mark attendance list ===== */
+.list { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.rows { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }   /* <- only this scrolls */
+.list-head, .row { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 3px 14px 3px 10px; }
+.list-head { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--soft); padding-top: 6px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+.row { min-height: 40px; border-bottom: 1px solid var(--line); border-left: 4px solid transparent; }
+.row.present { border-left-color: var(--present); }
+.row.absent { border-left-color: var(--absent); background: #fff8f9; }
+.row.leave { border-left-color: var(--leave); background: #fffcf3; }
+.num { text-align: center; font-weight: 800; color: var(--soft); }
+.child { display: flex; align-items: center; gap: 10px; }
+.avatar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 0.7rem; font-weight: 800; }
+.not-marked { font-size: 0.72rem; font-weight: 800; color: var(--soft); background: var(--pale); padding: 2px 8px; border-radius: 99px; }
+.no-match { padding: 20px; text-align: center; color: var(--soft); }
+
+.status-buttons { display: flex; gap: 3px; padding: 2px; background: var(--pale); border-radius: 11px; }
+.status-buttons button { border: 0; background: none; padding: 4px 11px; border-radius: 9px; font-size: 0.82rem; font-weight: 800; color: var(--soft); cursor: pointer; }
+.status-buttons button:hover { background: #fff; }
+.status-buttons button.on { color: #fff; }
+.status-buttons button.present { background: var(--present); }
+.status-buttons button.absent { background: var(--absent); }
+.status-buttons button.leave { background: var(--leave); }
+
+/* ===== Save bar ===== */
+.save-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-top: 8px; }
+.save-progress { flex: 1; display: flex; flex-direction: column; gap: 4px; margin: 0 6px; font-size: 0.85rem; }
+.unsaved { color: #6d28d9; font-weight: 800; }
+.progress { display: flex; height: 8px; border-radius: 99px; overflow: hidden; background: var(--pale); }
+.progress .present { background: var(--present); }
+.progress .absent { background: var(--absent); }
+.progress .leave { background: var(--leave); }
+
+/* ===== Summary table ===== */
+.table-wrap { flex: 1; min-height: 0; overflow: auto; }   /* <- only this scrolls */
+table { width: 100%; border-collapse: collapse; }
+th {
+  position: sticky;   /* header row stays at the top while rows scroll */
+  top: 0;
+  background: #fcfbfe;
+  text-align: left; font-size: 0.72rem; text-transform: uppercase; color: var(--soft); padding: 8px 10px;
+}
+td { height: 40px; padding: 4px 10px; border-top: 1px solid var(--line); font-weight: 700; }
+.right { text-align: right; }
+
+/* ===== Loading / empty / error ===== */
+.state { padding: 30px; text-align: center; background: #fff; border-radius: 16px; box-shadow: var(--shadow); color: var(--soft); font-weight: 700; }
+.state-icon { font-size: 2.4rem; }
+.state h3 { color: var(--ink); }
+.error-card { padding: 12px 16px; margin: 8px 0; border-radius: 16px; background: #fff1f2; border: 2px solid #fecdd3; color: #9f1239; }
+.error-card ul { margin: 6px 0; }
+
+/* ===== Phones: let the whole page scroll normally ===== */
+@media (max-width: 720px) {
+  .app { height: auto; }
+  .topbar-date, .list-head { display: none; }
+  .toolbar-end { margin-left: 0; width: 100%; }
+  .search { flex: 1; }
+  .row { grid-template-columns: 30px 1fr; padding: 8px; }
+  .status-buttons { grid-column: 1 / -1; }
+  .status-buttons button { flex: 1; }
+  .save-bar { flex-wrap: wrap; }
+}

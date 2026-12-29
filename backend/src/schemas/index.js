@@ -2,7 +2,6 @@
 // Every check has its own plain-English message (zod's defaults are too technical).
 const { z } = require('zod');
 const { BadRequestError } = require('../errors');
-const { isRealDate } = require('../utils/dates');
 
 const STATUSES = ['Present', 'Absent', 'On leave'];
 
@@ -15,7 +14,8 @@ const classIdSchema = z.coerce
   .int(CLASS_ID_MESSAGE)
   .positive(CLASS_ID_MESSAGE);
 
-const dateSchema = z.string({ message: DATE_MESSAGE }).refine(isRealDate, DATE_MESSAGE);
+// z.iso.date() accepts only real calendar dates, so 2026-02-31 is rejected.
+const dateSchema = z.iso.date({ message: DATE_MESSAGE });
 
 const monthSchema = z
   .string({ message: MONTH_MESSAGE })
@@ -23,9 +23,11 @@ const monthSchema = z
 
 // Body of PUT /api/classes/:classId/attendance
 const saveAttendanceSchema = z.object({
-  date: z
-    .string({ message: 'date is required, in YYYY-MM-DD format' })
-    .refine(isRealDate, DATE_MESSAGE),
+  date: z.iso.date({
+    // invalid_type means the date is missing or is not text.
+    error: (issue) =>
+      issue.code === 'invalid_type' ? 'date is required, in YYYY-MM-DD format' : DATE_MESSAGE,
+  }),
   records: z
     .array(
       z.object(

@@ -7,7 +7,7 @@
 - **Rules in the database where possible:** `UNIQUE (child_id, date)` (rule 1) and `CHECK` on status (rule 4) hold even if the API has a bug. Rules 2 and 3 are checked in the API.
 - **Validate everything, then save in one INSERT (rule 6):** all problems are returned together, naming each child.
 - **`PUT` for saving:** saving the same thing twice gives the same result, matching the upsert.
-- **Local-time `YYYY-MM-DD` dates:** they sort correctly as text and avoid UTC giving the wrong "today" in India.
+- **`YYYY-MM-DD` dates, with Day.js in the API:** they sort correctly as text. Day.js works out "today" in India time (`Asia/Kolkata`), even if the server runs in UTC.
 - **Class average = total present ÷ total marked days**, and "No data" instead of 0% when nothing is marked (rule 5).
 - **Layers with one job each:** routes, controllers, services, queries, schemas and errors are separate, so SQL, rules and HTTP can change without touching each other.
 - **Redux Toolkit for server data:** screens dispatch actions and read from the store. Things only one screen needs, like the search text, stay in that screen.

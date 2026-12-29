@@ -2,10 +2,20 @@
 // without opening a port.
 const { createDatabase } = require('../db');
 const { createApp } = require('./app');
+const { port } = require('./config');
 
-const PORT = Number(process.env.PORT) || 4000;
-const app = createApp(createDatabase());
-
-app.listen(PORT, () => {
-  console.log(`API running at http://localhost:${PORT}`);
+const db = createDatabase();
+const server = createApp(db).listen(port, (err) => {
+  if (err) throw err; // e.g. the port is already in use
+  console.log(`API running at http://localhost:${port}`);
 });
+
+// Finish the requests in progress, then close the database.
+function shutdown() {
+  server.close(() => {
+    db.$client.close();
+    process.exit(0);
+  });
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

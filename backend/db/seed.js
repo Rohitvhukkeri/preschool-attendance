@@ -1,8 +1,9 @@
 // Seeds 2 classes, 15 made-up children each, and 30 school days (weekdays)
 // of attendance ending yesterday. Today is left empty so it can be marked.
 // Running it twice does nothing the second time.
-const { createDatabase, transaction } = require('./index');
-const { toDateString } = require('../src/dates');
+const { createDatabase } = require('./index');
+const { attendance, children, classes } = require('./schema');
+const { toDateString } = require('../src/utils/dates');
 
 const CLASSES = {
   // Made-up names: common Indian first names paired with common surnames.
@@ -16,6 +17,12 @@ const CLASSES = {
     'Tara Choudhury', 'Atharv Shetty', 'Riya Saxena', 'Shaurya Verma', 'Anika Krishnan',
     'Ishaan Mehta', 'Pari Naidu', 'Aryan Sinha', 'Zoya Khan', 'Yash Kamath',
   ],
+};
+
+// Made-up teacher for each class.
+const TEACHERS = {
+  'Sunflower Room': 'Priya Desai',
+  'Rainbow Room': 'Sunita Rao',
 };
 
 const SCHOOL_DAYS = 30;
@@ -45,29 +52,29 @@ function statusFor(childIndex, dayIndex) {
 }
 
 function seed(db) {
-  const { count } = db.prepare('SELECT COUNT(*) AS count FROM classes').get();
-  if (count > 0) {
+  if (db.$count(classes).sync() > 0) {
     console.log('Database already has data. Skipping seed.');
     return;
   }
 
-  const insertClass = db.prepare('INSERT INTO classes (name) VALUES (?)');
-  const insertChild = db.prepare('INSERT INTO children (name, class_id) VALUES (?, ?)');
-  const insertAttendance = db.prepare(
-    'INSERT INTO attendance (child_id, date, status) VALUES (?, ?, ?)'
-  );
   const days = pastWeekdays(SCHOOL_DAYS);
 
-  transaction(db, () => {
+  // One transaction: either all the sample data is added, or none of it.
+  db.transaction((tx) => {
     let childIndex = 0;
     for (const [className, childNames] of Object.entries(CLASSES)) {
-      const classId = insertClass.run(className).lastInsertRowid;
+      const cls = tx
+        .insert(classes)
+        .values({ name: className, teacherName: TEACHERS[className] })
+        .returning()
+        .get();
+
       for (const childName of childNames) {
-        const childId = insertChild.run(childName, classId).lastInsertRowid;
-        days.forEach((day, dayIndex) => {
-          const status = statusFor(childIndex, dayIndex);
-          if (status) insertAttendance.run(childId, day, status);
-        });
+        const child = tx.insert(children).values({ name: childName, classId: cls.id }).returning().get();
+        const marked = days
+          .map((date, dayIndex) => ({ childId: child.id, date, status: statusFor(childIndex, dayIndex) }))
+          .filter((row) => row.status !== null);
+        tx.insert(attendance).values(marked).run();
         childIndex++;
       }
     }

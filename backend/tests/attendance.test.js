@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { createDatabase } = require('../db');
 const { createApp } = require('../src/app');
-const { toDateString } = require('../src/dates');
+const { toDateString } = require('../src/utils/dates');
 
 // Fixed past dates, so results do not depend on when the tests run.
 const DAY = '2026-11-10';
@@ -17,8 +17,8 @@ let app;
 
 beforeEach(() => {
   db = createDatabase(':memory:');
-  db.exec(`
-    INSERT INTO classes (id, name) VALUES (1, 'Class A'), (2, 'Class B');
+  db.$client.exec(`
+    INSERT INTO classes (id, name, teacher_name) VALUES (1, 'Class A', 'Ms Rao'), (2, 'Class B', '');
     INSERT INTO children (id, name, class_id) VALUES
       (10, 'Alice', 1), (11, 'Bob', 1), (20, 'Charlie', 2);
   `);
@@ -30,15 +30,15 @@ function save(classId, date, records) {
 }
 
 function rowsFor(childId, date) {
-  return db.prepare('SELECT * FROM attendance WHERE child_id = ? AND date = ?').all(childId, date);
+  return db.$client.prepare('SELECT * FROM attendance WHERE child_id = ? AND date = ?').all(childId, date);
 }
 
 describe('Classes and reading attendance', () => {
   it('lists classes with their number of children', async () => {
     const res = await request(app).get('/api/classes').expect(200);
     expect(res.body).toEqual([
-      { id: 1, name: 'Class A', childCount: 2 },
-      { id: 2, name: 'Class B', childCount: 1 },
+      { id: 1, name: 'Class A', teacherName: 'Ms Rao', childCount: 2 },
+      { id: 2, name: 'Class B', teacherName: '', childCount: 1 },
     ]);
   });
 
@@ -67,7 +67,7 @@ describe('Rule 1: one record per child per date', () => {
   });
 
   it('the database itself refuses a second row for the same child and date', () => {
-    const insert = db.prepare('INSERT INTO attendance (child_id, date, status) VALUES (?, ?, ?)');
+    const insert = db.$client.prepare('INSERT INTO attendance (child_id, date, status) VALUES (?, ?, ?)');
     insert.run(10, DAY, 'Present');
     expect(() => insert.run(10, DAY, 'Absent')).toThrow(/UNIQUE/);
   });
@@ -109,7 +109,7 @@ describe('Rule 4: status must be Present, Absent or On leave', () => {
   });
 
   it('the database itself refuses an unknown status', () => {
-    const insert = db.prepare('INSERT INTO attendance (child_id, date, status) VALUES (?, ?, ?)');
+    const insert = db.$client.prepare('INSERT INTO attendance (child_id, date, status) VALUES (?, ?, ?)');
     expect(() => insert.run(10, DAY, 'Late')).toThrow(/CHECK/);
   });
 });
@@ -149,7 +149,7 @@ describe('Rule 6: saving a class is all or nothing', () => {
 
     expect(res.body.error).toMatch(/Nothing was saved/);
     expect(res.body.details).toEqual(['child 11: status must be one of: Present, Absent, On leave']);
-    expect(db.prepare('SELECT COUNT(*) AS n FROM attendance').get().n).toBe(0);
+    expect(db.$client.prepare('SELECT COUNT(*) AS n FROM attendance').get().n).toBe(0);
   });
 
   it('saves nothing when one child is from another class', async () => {
@@ -157,7 +157,7 @@ describe('Rule 6: saving a class is all or nothing', () => {
       { childId: 10, status: 'Present' },
       { childId: 20, status: 'Present' },
     ]).expect(400);
-    expect(db.prepare('SELECT COUNT(*) AS n FROM attendance').get().n).toBe(0);
+    expect(db.$client.prepare('SELECT COUNT(*) AS n FROM attendance').get().n).toBe(0);
   });
 
   it('lists every problem in one answer, naming each child', async () => {
@@ -172,7 +172,7 @@ describe('Rule 6: saving a class is all or nothing', () => {
       'child 11: status must be one of: Present, Absent, On leave',
       'child 20: is not in class "Class A"',
     ]);
-    expect(db.prepare('SELECT COUNT(*) AS n FROM attendance').get().n).toBe(0);
+    expect(db.$client.prepare('SELECT COUNT(*) AS n FROM attendance').get().n).toBe(0);
   });
 
   it('explains a missing date in plain words', async () => {

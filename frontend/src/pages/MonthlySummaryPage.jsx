@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
-import { api } from '../api.js';
-import { formatMonth, thisMonth } from '../dates.js';
-import Avatar from './Avatar.jsx';
-import { Empty, ErrorMessage, Loading } from './StatusMessage.jsx';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useParams, useSearchParams } from 'react-router-dom';
+import Avatar from '../components/Avatar.jsx';
+import { Empty, ErrorMessage, Loading } from '../components/StatusMessage.jsx';
+import { fetchSummary } from '../store/actions.js';
+import { formatMonth, isPastOrThisMonth, thisMonth } from '../utils/dates.js';
 
 // Colour for a percentage badge: green 90+, amber 75+, red below.
 function badgeClass(percentage) {
@@ -14,24 +16,19 @@ function badgeClass(percentage) {
 
 // Screen 3: per child days present / absent / on leave and percentage for a
 // month, plus the class average. Percentage = present / marked days (rule 5).
-export default function MonthlySummary({ cls }) {
-  const [month, setMonth] = useState(thisMonth());
-  const [summary, setSummary] = useState(null); // null = still loading
-  const [error, setError] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
+export default function MonthlySummaryPage() {
+  const { classId } = useParams();
+  const [params, setParams] = useSearchParams();
+  const month = isPastOrThisMonth(params.get('month')) ? params.get('month') : thisMonth();
+  const setMonth = (value) => setParams({ month: value }, { replace: true });
 
+  const dispatch = useDispatch();
+  const { data: summary, status, error } = useSelector((state) => state.summary);
+
+  const load = () => dispatch(fetchSummary({ classId, month }));
   useEffect(() => {
-    let ignore = false; // if the month changes again, ignore this older answer
-    setSummary(null);
-    setError(null);
-    api
-      .getSummary(cls.id, month)
-      .then((data) => !ignore && setSummary(data))
-      .catch((err) => !ignore && setError(err));
-    return () => {
-      ignore = true;
-    };
-  }, [cls.id, month, reloadKey]);
+    dispatch(fetchSummary({ classId, month }));
+  }, [dispatch, classId, month]);
 
   const children = summary ? summary.children : [];
   const anythingMarked = children.some((c) => c.marked > 0);
@@ -59,8 +56,8 @@ export default function MonthlySummary({ cls }) {
         )}
       </div>
 
-      {error && <ErrorMessage error={error} onRetry={() => setReloadKey((k) => k + 1)} />}
-      {!error && !summary && <Loading />}
+      {status === 'failed' && <ErrorMessage error={error} onRetry={load} />}
+      {(status === 'idle' || status === 'loading') && <Loading />}
       {summary && children.length === 0 && <Empty title="No children in this class">There is nothing to summarise yet.</Empty>}
       {summary && children.length > 0 && !anythingMarked && (
         <Empty title="Nothing marked this month">No attendance was marked in {formatMonth(month)}.</Empty>

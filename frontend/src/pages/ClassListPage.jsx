@@ -1,21 +1,20 @@
-import { useEffect, useState } from 'react';
-import { api } from '../api.js';
-import { Empty, ErrorMessage, Loading } from './StatusMessage.jsx';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
+import { Empty, ErrorMessage, Loading } from '../components/StatusMessage.jsx';
+import { fetchClasses } from '../store/actions.js';
 
 // Screen 1: every class with its number of children.
-export default function ClassList({ onOpen }) {
-  const [classes, setClasses] = useState(null); // null = still loading
-  const [error, setError] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0); // bump to load again
+export default function ClassListPage() {
+  const dispatch = useDispatch();
+  const { items: classes, status, error } = useSelector((state) => state.classes);
 
   useEffect(() => {
-    setClasses(null);
-    setError(null);
-    api.getClasses().then(setClasses).catch(setError);
-  }, [reloadKey]);
+    dispatch(fetchClasses());
+  }, [dispatch]);
 
-  if (error) return <ErrorMessage error={error} onRetry={() => setReloadKey((k) => k + 1)} />;
-  if (!classes) return <Loading />;
+  if (status === 'failed') return <ErrorMessage error={error} onRetry={() => dispatch(fetchClasses())} />;
+  if (status !== 'ready') return <Loading />;
   if (classes.length === 0) return <Empty title="No classes yet">Run npm run setup to add the sample classes.</Empty>;
 
   return (
@@ -33,13 +32,14 @@ export default function ClassList({ onOpen }) {
               </span>
             </div>
             <h2>{cls.name}</h2>
+            {cls.teacherName && <p className="class-teacher">Teacher: {cls.teacherName}</p>}
             <div className="class-card-actions">
-              <button className="btn btn-white" onClick={() => onOpen(cls, 'mark')}>
+              <Link className="btn btn-white" to={`/classes/${cls.id}/attendance`}>
                 ✏️ Mark attendance
-              </button>
-              <button className="btn btn-ghost" onClick={() => onOpen(cls, 'summary')}>
+              </Link>
+              <Link className="btn btn-ghost" to={`/classes/${cls.id}/summary`}>
                 📊 Summary
-              </button>
+              </Link>
             </div>
           </li>
         ))}

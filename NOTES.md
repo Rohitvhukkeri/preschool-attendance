@@ -3,20 +3,24 @@
 ## Choices and why
 
 - **SQLite via Node's built-in `node:sqlite`:** no database server and no native package to compile, so it runs with one command.
+- **Drizzle ORM for queries and migrations:** tables are defined once in `schema.js`, queries use those definitions instead of SQL strings, and every table change is a versioned migration. It works on `node:sqlite`, so there is still nothing to compile. That driver is only in the Drizzle 1.0 release candidate, so the version is pinned.
 - **Rules in the database where possible:** `UNIQUE (child_id, date)` (rule 1) and `CHECK` on status (rule 4) hold even if the API has a bug. Rules 2 and 3 are checked in the API.
-- **Validate everything, then save in one transaction (rule 6):** all problems are returned together, naming each child.
+- **Validate everything, then save in one INSERT (rule 6):** all problems are returned together, naming each child.
 - **`PUT` for saving:** saving the same thing twice gives the same result, matching the upsert.
 - **Local-time `YYYY-MM-DD` dates:** they sort correctly as text and avoid UTC giving the wrong "today" in India.
 - **Class average = total present ÷ total marked days**, and "No data" instead of 0% when nothing is marked (rule 5).
-- **No router, state library or CSS framework:** three screens and one CSS file keep it simple.
+- **Layers with one job each:** routes, controllers, services, queries, schemas and errors are separate, so SQL, rules and HTTP can change without touching each other.
+- **Redux Toolkit for server data:** screens dispatch actions and read from the store. Things only one screen needs, like the search text, stay in that screen.
+- **React Router:** each screen has a URL that survives a refresh and can be shared, including the date or month.
+- **No CSS framework:** one CSS file is enough for three screens.
 
 ## Left out, and next steps
 
-Teacher login; screens to add and edit classes and children; URLs per screen (React Router); frontend tests; school holidays; an audit trail of changes; tests in CI.
+Teacher login; screens to add and edit classes and children; frontend tests; school holidays; an audit trail of changes; tests in CI.
 
 ## With 5 million attendance rows
 
-The `UNIQUE (child_id, date)` index means each query reads one class's children for one date or month (a few hundred rows), not 5 million. I would confirm this with `EXPLAIN QUERY PLAN`. SQLite handles that size, but it allows only one writer at a time, so for many schools saving at once I would move to PostgreSQL (the SQL carries over). Next steps after that: archive old years and cache past months' summaries.
+The `UNIQUE (child_id, date)` index means each query reads one class's children for one date or month (a few hundred rows), not 5 million. I would confirm this with `EXPLAIN QUERY PLAN`. SQLite handles that size, but it allows only one writer at a time, so for many schools saving at once I would move to PostgreSQL (Drizzle supports it; the table definitions and the synchronous calls would need changing). Next steps after that: archive old years and cache past months' summaries.
 
 ## Where AI was used and what I changed
 

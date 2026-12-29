@@ -1,33 +1,34 @@
-// Opens the SQLite database and makes sure the tables exist.
-// node:sqlite is built into Node (22.13+), so there is nothing to install.
-const fs = require('node:fs');
+// Opens the SQLite database and brings its tables up to date.
+// node:sqlite is built into Node (22.13+), so there is nothing to compile.
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
-
-const DEFAULT_DB_FILE = path.join(__dirname, '..', 'attendance.db');
+const { drizzle } = require('drizzle-orm/node-sqlite');
+const { migrate } = require('drizzle-orm/node-sqlite/migrator');
+const { dbFile } = require('../src/config');
 
 // Tests pass ':memory:' to get a fresh, throwaway database each time.
-function createDatabase(file = DEFAULT_DB_FILE) {
-  const db = new DatabaseSync(file);
-  db.exec('PRAGMA foreign_keys = ON;'); // SQLite leaves foreign keys off unless asked
+// Returns the Drizzle database; the plain SQLite connection is db.$client.
+function createDatabase(file = dbFile) {
+  const client = new DatabaseSync(file);
+  client.exec('PRAGMA foreign_keys = ON;'); // SQLite leaves foreign keys off unless asked
+  client.exec('PRAGMA busy_timeout = 5000;'); // wait for another writer instead of failing
   if (file !== ':memory:') {
-    db.exec('PRAGMA journal_mode = WAL;'); // reads do not block while a save is running
+    client.exec('PRAGMA journal_mode = WAL;'); // reads do not block while a save is running
   }
-  db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+  addTeacherNameToOldDatabase(client);
+
+  const db = drizzle({ client });
+  migrate(db, { migrationsFolder: path.join(__dirname, 'migrations') }); // runs only new ones
   return db;
 }
 
-// Runs fn inside one transaction: either every write in it is kept, or none is.
-function transaction(db, fn) {
-  db.exec('BEGIN');
-  try {
-    const result = fn();
-    db.exec('COMMIT');
-    return result;
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
+// The first databases were made without migrations, some of them before
+// teacher_name existed. New columns do not need this: use a migration.
+function addTeacherNameToOldDatabase(client) {
+  const columns = client.prepare('PRAGMA table_info(classes)').all().map((c) => c.name);
+  if (columns.length > 0 && !columns.includes('teacher_name')) {
+    client.exec("ALTER TABLE classes ADD COLUMN teacher_name TEXT NOT NULL DEFAULT ''");
   }
 }
 
-module.exports = { createDatabase, transaction };
+module.exports = { createDatabase };

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
-import { formatLongDate, today } from '../dates.js';
-import Avatar from './Avatar.jsx';
-import { Empty, ErrorMessage, Loading } from './StatusMessage.jsx';
+import { useDispatch, useSelector } from 'react-redux';
+import { useParams, useSearchParams } from 'react-router-dom';
+import Avatar from '../components/Avatar.jsx';
+import { Empty, ErrorMessage, Loading } from '../components/StatusMessage.jsx';
+import { fetchAttendance, markAllPresent, markChild, saveAttendance } from '../store/actions.js';
+import { formatLongDate, isPastOrToday, today } from '../utils/dates.js';
 
 const STATUSES = ['Present', 'Absent', 'On leave'];
 const ICONS = { Present: '✓', Absent: '✕', 'On leave': '✈' };
@@ -10,78 +12,32 @@ const CSS_CLASS = { Present: 'present', Absent: 'absent', 'On leave': 'leave' };
 
 // Screen 2: pick a date, mark each child, save. Opening a saved date shows
 // what was saved, so it can be changed and saved again.
-export default function MarkAttendance({ cls }) {
-  const [date, setDate] = useState(today());
-  const [children, setChildren] = useState(null); // null = still loading
-  const [marks, setMarks] = useState({}); // { childId: status } on screen
-  const [savedMarks, setSavedMarks] = useState({}); // what the server has
-  const [loadError, setLoadError] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [search, setSearch] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState(null);
+export default function MarkAttendancePage() {
+  const { classId } = useParams();
+  const [params, setParams] = useSearchParams();
+  const date = isPastOrToday(params.get('date')) ? params.get('date') : today();
+  const setDate = (value) => setParams({ date: value }, { replace: true });
 
-  // Load the children and their saved status whenever the date changes.
+  const dispatch = useDispatch();
+  const { children, marks, savedMarks, status: loadStatus, error, saveRequestId, saveError } =
+    useSelector((state) => state.attendance);
+  const saving = saveRequestId !== null;
+  const [search, setSearch] = useState(''); // only this screen needs it, so not in Redux
+
+  // Load the children and their saved status whenever the class or date changes.
+  const load = () => dispatch(fetchAttendance({ classId, date }));
   useEffect(() => {
-    let ignore = false; // if the date changes again, ignore this older answer
-    setChildren(null);
-    setLoadError(null);
-    setSaveError(null);
-    api
-      .getAttendance(cls.id, date)
-      .then((data) => {
-        if (ignore) return;
-        // Only marked children go in; unmarked stay unmarked (not absent).
-        const saved = {};
-        for (const child of data.children) {
-          if (child.status) saved[child.childId] = child.status;
-        }
-        setChildren(data.children);
-        setMarks(saved);
-        setSavedMarks(saved);
-      })
-      .catch((err) => !ignore && setLoadError(err));
-    return () => {
-      ignore = true;
-    };
-  }, [cls.id, date, reloadKey]);
-
-  function setMark(childId, status) {
-    setMarks({ ...marks, [childId]: status });
-  }
-
-  function markAllPresent() {
-    const all = {};
-    for (const child of children) all[child.childId] = 'Present';
-    setMarks(all);
-  }
-
-  async function save() {
-    // Turn { 3: 'Present' } into [{ childId: 3, status: 'Present' }].
-    const records = Object.entries(marks).map(([childId, status]) => ({
-      childId: Number(childId),
-      status,
-    }));
-    setSaving(true);
-    setSaveError(null);
-    try {
-      await api.saveAttendance(cls.id, date, records);
-      setSavedMarks(marks);
-    } catch (err) {
-      setSaveError(err);
-    } finally {
-      setSaving(false);
-    }
-  }
+    dispatch(fetchAttendance({ classId, date }));
+  }, [dispatch, classId, date]);
 
   // Numbers for the tally in the save bar.
-  const total = children ? children.length : 0;
+  const total = children.length;
   const statuses = Object.values(marks);
   const count = (status) => statuses.filter((s) => s === status).length;
   const marked = statuses.length;
   const unsaved = JSON.stringify(marks) !== JSON.stringify(savedMarks);
   const percentOfClass = (n) => `${total ? (n / total) * 100 : 0}%`;
-  const visible = (children ?? []).filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
+  const visible = children.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <section className="screen">
@@ -110,16 +66,16 @@ export default function MarkAttendance({ cls }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <button className="btn btn-success" onClick={markAllPresent}>
+            <button className="btn btn-success" onClick={() => dispatch(markAllPresent())}>
               ✓ Mark all present
             </button>
           </div>
         )}
       </div>
 
-      {loadError && <ErrorMessage error={loadError} onRetry={() => setReloadKey((k) => k + 1)} />}
-      {!loadError && !children && <Loading />}
-      {children && total === 0 && <Empty title="No children in this class">Children added to this class will appear here.</Empty>}
+      {loadStatus === 'failed' && <ErrorMessage error={error} onRetry={load} />}
+      {(loadStatus === 'idle' || loadStatus === 'loading') && <Loading />}
+      {loadStatus === 'ready' && total === 0 && <Empty title="No children in this class">Children added to this class will appear here.</Empty>}
 
       {total > 0 && (
         <>
@@ -146,7 +102,7 @@ export default function MarkAttendance({ cls }) {
                         <button
                           key={status}
                           className={current === status ? `on ${CSS_CLASS[status]}` : ''}
-                          onClick={() => setMark(child.childId, status)}
+                          onClick={() => dispatch(markChild({ childId: child.childId, status }))}
                         >
                           {ICONS[status]} {status}
                         </button>
@@ -184,7 +140,11 @@ export default function MarkAttendance({ cls }) {
                 <span className="leave" style={{ width: percentOfClass(count('On leave')) }} />
               </div>
             </div>
-            <button className="btn btn-primary" onClick={save} disabled={saving || marked === 0 || !unsaved}>
+            <button
+              className="btn btn-primary"
+              onClick={() => dispatch(saveAttendance({ classId, date, marks }))}
+              disabled={saving || marked === 0 || !unsaved}
+            >
               {saving ? 'Saving…' : 'Save attendance'}
             </button>
           </div>
